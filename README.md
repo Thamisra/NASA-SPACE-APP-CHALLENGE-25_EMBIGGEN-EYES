@@ -1,2 +1,162 @@
 # NASA-SPACE-APP-CHALLENGE-25_EMBIGGEN-EYES
-Developed a NASA Image Explorer web app using OpenSeadragon, allowing users to interact with high-res NASA imagery, add custom labels, and manage annotations, with data persisted locally.
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NASA Image Explorer</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/openseadragon/3.1.0/openseadragon.min.css">
+
+<style>
+  body {
+    margin: 0;
+    background-color: black;
+    color: white;
+    font-family: Arial, sans-serif;
+  }
+  h2 {
+    text-align: center;
+    padding: 10px;
+  }
+  #viewer {
+    width: 100%;
+    height: 85vh;
+    background-color: #000;
+  }
+  #controls {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    padding: 10px;
+    background: #111;
+  }
+  button {
+    background: #222;
+    color: #fff;
+    border: 1px solid #555;
+    border-radius: 5px;
+    padding: 6px 12px;
+    cursor: pointer;
+  }
+  button:hover {
+    background: #444;
+  }
+  .marker {
+    background: red;
+    border-radius: 50%;
+    width: 12px;
+    height: 12px;
+    border: 2px solid white;
+    cursor: pointer;
+    position: relative;
+  }
+  .label-box {
+    position: absolute;
+    bottom: 20px;
+    left: -40px;
+    background: rgba(0, 0, 0, 0.85);
+    color: #fff;
+    border: 1px solid #999;
+    padding: 4px 8px;
+    border-radius: 6px;
+    font-size: 13px;
+    white-space: nowrap;
+    display: none;
+    z-index: 9999;
+  }
+</style>
+</head>
+
+<body>
+<h2>🛰️ NASA Image Explorer</h2>
+<div id="viewer"></div>
+
+<div id="controls">
+  <button onclick="zoomIn()">Zoom In</button>
+  <button onclick="zoomOut()">Zoom Out</button>
+  <button onclick="activateLabelMode()">Add Label</button>
+  <button onclick="clearLabels()">Clear Labels</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/openseadragon/3.1.0/openseadragon.min.js"></script>
+<script>
+  // Initialize OpenSeadragon
+  const viewer = OpenSeadragon({
+    id: "viewer",
+    prefixUrl: "https://cdnjs.cloudflare.com/ajax/libs/openseadragon/3.1.0/images/",
+    tileSources: {
+      type: 'image',
+      url: 'https://upload.wikimedia.org/wikipedia/commons/9/97/The_Earth_seen_from_Apollo_17.jpg'
+      // ✅ High-res NASA "Blue Marble" image (works everywhere)
+    }
+  });
+
+  // Store labels locally
+  let labels = JSON.parse(localStorage.getItem("nasa_labels")) || [];
+
+  // Function to add a label marker
+  function addMarker(x, y, text) {
+    const marker = document.createElement("div");
+    marker.className = "marker";
+    marker.title = text;
+
+    // Create popup label box
+    const box = document.createElement("div");
+    box.className = "label-box";
+    box.innerText = text;
+    marker.appendChild(box);
+
+    // Show label box when marker clicked
+    marker.addEventListener("click", (e) => {
+      e.stopPropagation();
+      // Hide all other boxes
+      document.querySelectorAll(".label-box").forEach(b => b.style.display = "none");
+      box.style.display = box.style.display === "block" ? "none" : "block";
+    });
+
+    viewer.addOverlay({
+      element: marker,
+      location: new OpenSeadragon.Point(x, y)
+    });
+  }
+
+  // Load saved labels
+  viewer.addHandler("open", () => {
+    labels.forEach(l => addMarker(l.x, l.y, l.text));
+  });
+
+  // Zoom controls
+  function zoomIn() {
+    viewer.viewport.zoomBy(1.2);
+    viewer.viewport.applyConstraints();
+  }
+
+  function zoomOut() {
+    viewer.viewport.zoomBy(0.8);
+    viewer.viewport.applyConstraints();
+  }
+
+  // Label mode
+  function activateLabelMode() {
+    alert("Click anywhere on the image to add a label.");
+    viewer.addOnceHandler("canvas-click", function(event) {
+      const viewportPoint = viewer.viewport.pointFromPixel(event.position);
+      const text = prompt("Enter label text:");
+      if (text) {
+        addMarker(viewportPoint.x, viewportPoint.y, text);
+        labels.push({ x: viewportPoint.x, y: viewportPoint.y, text });
+        localStorage.setItem("nasa_labels", JSON.stringify(labels));
+      }
+    });
+  }
+
+  // Clear all labels
+  function clearLabels() {
+    if (confirm("Are you sure you want to clear all labels?")) {
+      localStorage.removeItem("nasa_labels");
+      location.reload();
+    }
+  }
+</script>
+</body>
+</html>
